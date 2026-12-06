@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة تركيب الأقمشة</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: header strip, then board column (controls, canvas, inspector) beside a tabbed study column (generator, problems, quiz). */
+:root{
+  --bg:#07140e; --surface:#0d2017; --surface2:#12301f; --line:#1f4630;
+  --fg:#e6f6ec; --muted:#8fb8a0; --accent:#2ee08a; --accent-ink:#03170c;
+  --repeat:#f5c542; --ok:#5be3a1; --bad:#ff6b7a;
+  --cell-on:#22c97a; --cell-off:#08150e; --grid-line:#25523a;
+  --font:"IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.65;
+  padding-block:14px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+h1,h2,h3{margin:0;line-height:1.3;text-wrap:balance}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);font-weight:700}
+h2{font-size:1.05rem;font-weight:600}
+h3{font-size:.98rem;font-weight:600}
+p{margin:0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-end;padding:6px 0 18px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.brand{font-family:var(--mono);font-weight:600;font-size:clamp(1.6rem,5vw,2.4rem);letter-spacing:.32em;color:var(--accent);line-height:1;margin-bottom:6px}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;color:var(--accent);margin-bottom:4px}
+.sub{color:var(--muted);font-size:.95rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--muted);align-items:center}
+.legend span.t{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid var(--grid-line)}
+.sw.on{background:var(--cell-on);border-color:var(--cell-on)}
+.sw.off{background:var(--cell-off)}
+.sw.rep{background:transparent;border:2px solid var(--repeat)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:16px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.col-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.col-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:980px){.col-side{position:static;max-height:none;overflow:visible}}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+input[type=number],select,input[type=text]{font:inherit;font-family:var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%;min-width:0}
+select{font-family:var(--font)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row.sp{margin-top:10px}
+.lbl{font-size:.8rem;color:var(--muted)}
+.btn{font:inherit;font-size:.88rem;font-weight:500;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer;min-height:36px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.chip{padding:4px 10px;min-height:30px;font-family:var(--mono);font-size:.8rem}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.btn.warn:hover{border-color:var(--bad);color:var(--bad)}
+.banner{background:#2a2108;border:1px solid var(--repeat);color:#ffe3a1;border-radius:10px;padding:10px 14px;font-size:.92rem}
+.canvas-wrap{overflow-x:auto;display:flex;justify-content:center;padding-bottom:2px}
+canvas#cv{touch-action:none;cursor:crosshair;display:block;border-radius:6px}
+.hint{color:var(--muted);font-size:.82rem;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-family:var(--mono);font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg)}
+.stat span{font-size:.76rem;color:var(--muted)}
+.stat.hl b{color:var(--accent)}
+.meter{height:8px;background:var(--cell-off);border-radius:4px;overflow:hidden;margin-top:6px;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--accent);width:0}
+.det{border-top:1px solid var(--line);padding-top:12px}
+.det .name{font-weight:700;font-size:1.05rem;color:var(--repeat)}
+.det p{color:var(--fg);margin-top:4px}
+ol.steps{margin:8px 0 0;padding-inline-start:22px;display:flex;flex-direction:column;gap:4px}
+ol.steps li::marker{color:var(--accent);font-family:var(--mono)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tab{flex:1;font:inherit;font-weight:600;font-size:.9rem;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 6px;cursor:pointer}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.panel{display:flex;flex-direction:column;gap:12px}
+.tpl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}
+.tpl .btn{text-align:start;display:flex;flex-direction:column;gap:2px;line-height:1.3}
+.tpl small{color:var(--muted);font-weight:400;font-size:.72rem}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.prob{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.prob .tag{font-family:var(--mono);font-size:.7rem;color:var(--accent);letter-spacing:.08em}
+.sol{border-top:1px dashed var(--line);padding-top:8px}
+.sol .ans{color:var(--ok);font-weight:600}
+.mini{display:inline-grid;gap:1px;background:var(--grid-line);border:1px solid var(--grid-line);direction:ltr;margin-top:6px}
+.mini i{width:13px;height:13px;background:var(--cell-off);display:block}
+.mini i.on{background:var(--cell-on)}
+.qhead{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.qtext{font-size:1.02rem;font-weight:600}
+.opt{display:block;width:100%;text-align:start;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer}
+.opt:hover{border-color:var(--accent)}
+.opt.sel{border-color:var(--accent);background:#0e3321}
+.opt.right{border-color:var(--ok);background:#0c3a25}
+.opt.wrong{border-color:var(--bad);background:#33121a}
+.fb{border-radius:8px;padding:10px 12px;border:1px solid}
+.fb.ok{border-color:var(--ok);background:#0c3a25}
+.fb.bad{border-color:var(--bad);background:#33121a}
+.fb strong{font-size:1rem}
+.score{font-family:var(--mono);font-size:2.4rem;font-weight:600;color:var(--accent)}
+.rev{display:flex;flex-direction:column;gap:8px}
+.rev .it{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg)}
+.rev .it.ok{border-color:#1f6a53}.rev .it.bad{border-color:#7a2a35}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.modal{position:fixed;inset:0;background:rgba(4,8,16,.86);z-index:50;display:flex;align-items:center;justify-content:center;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.modal .in{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;max-width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.modal img{max-width:100%;height:auto;border-radius:6px;background:#fff}
+.dims{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.dim{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.dl{font-weight:600;font-size:.95rem;display:flex;flex-direction:column}
+.dl small{font-weight:400;color:var(--muted);font-size:.76rem}
+.step{display:flex;gap:8px;align-items:center;direction:ltr}
+.step input{text-align:center;font-size:1.3rem;font-weight:600;padding:6px}
+.btn.sq{width:44px;min-height:44px;font-size:1.4rem;padding:0;line-height:1;flex:none}
+details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details.adv summary{cursor:pointer;color:var(--muted);font-size:.88rem}
+details.adv .fields{margin-top:10px}
+.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:.95rem}
+.foot b{color:var(--fg)}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s}}
+</style>
+
+</head>
+<body>
+<div id="app" class="wrap" dir="rtl" lang="ar">
+  <header class="top">
+    <div>
+      <div class="brand" dir="ltr">TEXTILE</div>
+      <div class="eyebrow" dir="ltr">FABRIC STRUCTURE · POINT PAPER BOARD</div>
+      <h1>لوحة تركيب الأقمشة</h1>
+      <p class="sub">رسم ودراسة التراكيب النسجية لطلاب قسم تكنولوجيا الغزل والنسيج</p>
+    </div>
+    <div class="legend">
+      <span class="t"><i class="sw on"></i>مظلل = <span class="ltr">Warp Up</span> (سدى فوق)</span>
+      <span class="t"><i class="sw off"></i>فارغ = <span class="ltr">Weft Up</span> (لحمة فوق)</span>
+      <span class="t"><i class="sw rep"></i>إطار الـ <span class="ltr">Repeat</span></span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="col-main">
+      <section class="card" aria-label="أدوات الشبكة">
+        <div class="dims">
+          <div class="dim">
+            <span class="dl">عدد المربعات العرضية<small>عرض الشبكة · أعمدة السدى <span class="ltr">Warp</span></small></span>
+            <div class="step"><button type="button" class="btn sq" data-d="gw" data-s="-1" aria-label="إنقاص الأعمدة">−</button><input id="gw" type="number" min="4" max="24" value="12" inputmode="numeric" aria-label="عدد المربعات العرضية"><button type="button" class="btn sq" data-d="gw" data-s="1" aria-label="زيادة الأعمدة">+</button></div>
+          </div>
+          <div class="dim">
+            <span class="dl">عدد المربعات الطولية<small>ارتفاع الشبكة · صفوف اللحمة <span class="ltr">Weft</span></small></span>
+            <div class="step"><button type="button" class="btn sq" data-d="gh" data-s="-1" aria-label="إنقاص الصفوف">−</button><input id="gh" type="number" min="4" max="24" value="12" inputmode="numeric" aria-label="عدد المربعات الطولية"><button type="button" class="btn sq" data-d="gh" data-s="1" aria-label="زيادة الصفوف">+</button></div>
+          </div>
+        </div>
+        <div class="row sp"><span class="lbl">مقاسات سريعة:</span><span id="gridChips" class="row"></span></div>
+        <details class="adv">
+          <summary>حجم الـ <span class="ltr">Repeat</span> (للمتقدمين)</summary>
+          <div class="fields">
+            <label class="f" for="rw"><span><span class="ltr">Repeat</span> بالسدى (عرضي)</span><input id="rw" type="number" min="2" max="24" value="4"></label>
+            <label class="f" for="rh"><span><span class="ltr">Repeat</span> باللحمة (طولي)</span><input id="rh" type="number" min="2" max="24" value="4"></label>
+          </div>
+          <div class="row sp"><span id="repChips" class="row"></span></div>
+        </details>
+        <div class="row sp">
+          <button class="btn primary" id="bAuto" type="button">Auto-Repeat · تكرار النمط</button>
+          <button class="btn" id="bInvert" type="button">عكس التلوين <span class="ltr">Invert</span></button>
+          <button class="btn warn" id="bClear" type="button">مسح</button>
+          <button class="btn warn" id="bReset" type="button">إعادة ضبط</button>
+          <button class="btn" id="bPng" type="button">تصدير PNG</button>
+        </div>
+      </section>
+
+      <div id="quizBanner" class="banner" hidden></div>
+
+      <section class="card" aria-label="الشبكة">
+        <div class="canvas-wrap" dir="ltr"><canvas id="cv" role="img" aria-label="شبكة التصميم النسجي"></canvas></div>
+        <p class="hint">انقر على مربع لتبديل حالته، أو اسحب بالماوس أو بإصبعك للتلوين السريع. الصفوف تُرقَّم من الأسفل للأعلى (<span class="ltr">Pick 1</span> في الأسفل) والأعمدة من اليسار (<span class="ltr">End 1</span>).</p>
+      </section>
+
+      <section class="card" id="inspector" aria-live="polite">
+        <h2><span class="ltr">Live Structure Inspector</span> · لوحة المعلومات الفورية</h2>
+        <div class="stats">
+          <div class="stat hl"><b id="sRep">–</b><span><span class="ltr">Repeat</span> (سدى × لحمة)</span></div>
+          <div class="stat"><b id="sTot">–</b><span>إجمالي المربعات</span></div>
+          <div class="stat"><b id="sOn">–</b><span>مظللة <span class="ltr">Warp Up</span></span></div>
+          <div class="stat"><b id="sOff">–</b><span>فارغة <span class="ltr">Weft Up</span></span></div>
+          <div class="stat hl"><b id="sPct">–</b><span>نسبة السدى الظاهر على الوجه<div class="meter"><i id="mPct"></i></div></span></div>
+          <div class="stat"><b id="sFlt">–</b><span>أطول <span class="ltr">Float</span> (سدى / لحمة)</span></div>
+        </div>
+        <p class="hint" id="sGrid" style="margin:-4px 0 10px"></p>
+        <div class="det">
+          <div class="name" id="dName">–</div>
+          <p id="dDesc"></p>
+          <h3 style="margin-top:10px">طريقة الرسم خطوة بخطوة</h3>
+          <ol class="steps" id="dSteps"></ol>
+        </div>
+      </section>
+    </main>
+
+    <aside class="col-side card" aria-label="الدراسة والتدريب">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="t-gen" aria-selected="true" aria-controls="p-gen" type="button">المولّد</button>
+        <button class="tab" role="tab" id="t-prob" aria-selected="false" aria-controls="p-prob" type="button">مسائل محلولة</button>
+        <button class="tab" role="tab" id="t-quiz" aria-selected="false" aria-controls="p-quiz" type="button">اختبار</button>
+      </div>
+
+      <div class="panel" id="p-gen" role="tabpanel" aria-labelledby="t-gen">
+        <h3>قوالب جاهزة · تُرسم على الشبكة كاملة</h3>
+        <div class="tpl" id="tplBtns"></div>
+        <div class="box">
+          <h3>مولّد مخصص</h3>
+          <label class="f" for="gType"><span>نوع التركيب</span>
+            <select id="gType">
+              <option value="plain">Plain Weave 1/1</option>
+              <option value="twill" selected>Twill Weave</option>
+              <option value="warprib">Warp Rib Weave (ضلوع عرضية)</option>
+              <option value="weftrib">Weft Rib Weave (ضلوع طولية)</option>
+              <option value="basket">Basket / Matt (إضافي)</option>
+            </select></label>
+          <div class="fields" id="gTwill">
+            <label class="f" for="gU"><span>سدى فوق <span class="ltr">Up</span></span><input id="gU" type="number" min="1" max="8" value="2"></label>
+            <label class="f" for="gD"><span>سدى تحت <span class="ltr">Down</span></span><input id="gD" type="number" min="1" max="8" value="1"></label>
+            <label class="f" for="gS"><span>الإزاحة <span class="ltr">Step</span></span><input id="gS" type="number" min="1" max="5" value="1"></label>
+            <label class="f" for="gDir"><span>اتجاه الميل</span>
+              <select id="gDir"><option value="R">يمين ↗ (Z)</option><option value="L">يسار ↖ (S)</option></select></label>
+          </div>
+          <div class="fields" id="gRib" hidden>
+            <label class="f" for="gK"><span>عرض الضلع <span class="ltr">k</span> (k/k)</span><input id="gK" type="number" min="1" max="6" value="2"></label>
+          </div>
+          <button class="btn primary" id="bGen" type="button">توليد على الشبكة</button>
+          <p class="hint">بعد التوليد عدّل أي مربع يدوياً، ثم استخدم <span class="ltr">Auto-Repeat</span> لتكرار ما رسمته داخل إطار الـ <span class="ltr">Repeat</span>.</p>
+        </div>
+      </div>
+
+      <div class="panel" id="p-prob" role="tabpanel" aria-labelledby="t-prob" hidden>
+        <div class="row" id="probFilter"></div>
+        <div class="panel" id="probList"></div>
+      </div>
+
+      <div class="panel" id="p-quiz" role="tabpanel" aria-labelledby="t-quiz" hidden>
+        <div id="quizBody"></div>
+      </div>
+    </aside>
+  </div>
+  <footer class="foot">تم إنشاء الموقع بواسطة <b>مهندس معاذ الحوفي</b></footer>
+</div>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-label="صورة الرسم">
+  <div class="in">
+    <h3>صورة الرسم جاهزة</h3>
+    <img id="pngImg" alt="الرسم المصدَّر">
+    <p class="hint">اضغط مطولاً على الصورة (الموبايل) أو انقر بالزر الأيمن (الكمبيوتر) ثم اختر «حفظ الصورة».</p>
+    <button class="btn" id="mClose" type="button">إغلاق</button>
+  </div>
+</div>
+
+<script>
+/* ---------- Weave generators (r = weft pick from bottom, c = warp end from left; 1 = Warp Up) ---------- */
+const $ = id => document.getElementById(id);
+const mod = (a, n) => ((a % n) + n) % n;
+
+function gen(sp) {
+  switch (sp.t) {
+    case 'plain': return { w: 2, h: 2, f: (r, c) => ((r + c) % 2 === 0 ? 1 : 0) };
+    case 'twill': {
+      const n = sp.u + sp.d, s = sp.s || 1, sg = sp.dir === 'L' ? 1 : -1;
+      return { w: n, h: n, f: (r, c) => (mod(c + sg * s * r, n) < sp.u ? 1 : 0) };
+    }
+    case 'warprib': { const k = sp.k; return { w: 2, h: 2 * k, f: (r, c) => ((Math.floor(r / k) + c) % 2 === 0 ? 1 : 0) }; }
+    case 'weftrib': { const k = sp.k; return { w: 2 * k, h: 2, f: (r, c) => ((Math.floor(c / k) + r) % 2 === 0 ? 1 : 0) }; }
+    case 'basket': { const k = sp.k; return { w: 2 * k, h: 2 * k, f: (r, c) => ((Math.floor(r / k) + Math.floor(c / k)) % 2 === 0 ? 1 : 0) }; }
+  }
+}
+function tileOf(sp) {
+  const g = gen(sp), t = [];
+  for (let r = 0; r < g.h; r++) { t.push([]); for (let c = 0; c < g.w; c++) t[r].push(g.f(r, c)); }
+  return { w: g.w, h: g.h, t };
+}
+
+/* candidate list for detection, smallest tile first */
+const CANDS = (() => {
+  const a = [{ t: 'plain' }];
+  for (let n = 3; n <= 10; n++) for (let u = 1; u < n; u++) for (const dir of ['R', 'L']) a.push({ t: 'twill', u, d: n - u, s: 1, dir });
+  for (let k = 1; k <= 6; k++) { a.push({ t: 'warprib', k }); a.push({ t: 'weftrib', k }); if (k > 1) a.push({ t: 'basket', k }); }
+  a.forEach(sp => { const g = gen(sp); sp._a = g.w * g.h; });
+  return a.sort((x, y) => x._a - y._a);
+})();
+
+function classify(g, rw, rh) {
+  for (const sp of CANDS) {
+    const m = gen(sp);
+    if (rw % m.w || rh % m.h) continue;
+    let ok = true;
+    for (let r = 0; r < rh && ok; r++) for (let c = 0; c < rw; c++) if (g[r][c] !== m.f(r, c)) { ok = false; break; }
+    if (ok) return { sp, w: m.w, h: m.h };
+  }
+  return null;
+}
+
+/* longest cyclic run of value v along a line */
+function cyc(line, v) {
+  const n = line.length; if (line.every(x => x === v)) return n;
+  let best = 0, run = 0;
+  for (let i = 0; i < 2 * n; i++) { if (line[i % n] === v) { run++; if (run > best) best = run; } else run = 0; }
+  return Math.min(best, n);
+}
+
+function stats(g, rw, rh) {
+  let on = 0;
+  for (let r = 0; r < rh; r++) for (let c = 0; c < rw; c++) on += g[r][c];
+  const tot = rw * rh;
+  let fw = 1, ff = 1;
+  for (let c = 0; c < rw; c++) fw = Math.max(fw, cyc(g.slice(0, rh).map(row => row[c]), 1));
+  for (let r = 0; r < rh; r++) ff = Math.max(ff, cyc(g[r].slice(0, rw), 0));
+  return { tot, on, off: tot - on, pct: tot ? (on / tot) * 100 : 0, fw, ff };
+}
+
+function describe(det, rw, rh) {
+  if (!det) return {
+    name: 'تركيب مخصص (Custom Weave)',
+    desc: 'الرسم الحالي لا يطابق أحد التراكيب الأساسية داخل إطار الـ Repeat. هذا طبيعي أثناء التعديل اليدوي.',
+    steps: ['حدّد حجم الـ Repeat (عدد السدى × عدد اللحمة) وضعه في الخانتين أعلى الشبكة.',
+      'ظلّل المربع حيث تعلو السداة على اللحمة، واترك الفارغ حيث تعلو اللحمة.',
+      'تأكد أن كل سداة وكل لحمة تتقاطع مع الأخرى بما يحفظ تماسك النسيج (لا يوجد عمود أو صف كله فارغ أو كله مظلل في تركيب أساسي).',
+      'اضغط Auto-Repeat لتكرار الرسم على الشبكة كلها.']
+  };
+  const s = det.sp;
+  const note = (det.w !== rw || det.h !== rh) ? ` (أصغر Repeat فعلي: ${det.w}×${det.h}، والإطار الحالي ${rw}×${rh} هو مضاعف له)` : '';
+  if (s.t === 'plain') return {
+    name: 'Plain Weave 1/1 · السادة', desc: 'أبسط التراكيب وأكثرها تقاطعاً: كل سداة تعلو لحمة واحدة وتغوص تحت التالية. الـ Repeat = 2×2، والمظلل نصف المربعات.' + note,
+    steps: ['ارسم شبكة الـ Repeat بحجم 2×2 (سداتان × لحمتان).', 'في اللحمة 1 ظلّل السداة 1 واترك السداة 2.', 'في اللحمة 2 اعكس: اترك السداة 1 وظلّل السداة 2.', 'كرر القطر بالتبادل على الشبكة كاملة (Auto-Repeat) فتحصل على رقعة الشطرنج.']
+  };
+  if (s.t === 'twill') {
+    const n = s.u + s.d, dirAr = s.dir === 'R' ? 'يمين (Z Twill)' : 'يسار (S Twill)', side = s.dir === 'R' ? 'اليمين' : 'اليسار';
+    return {
+      name: `Twill ${s.u}/${s.d} · الجبردين، ميل ${dirAr}`,
+      desc: `السداة تعلو ${s.u} لحمات وتغوص تحت ${s.d}. الـ Repeat = ${s.u}+${s.d} = ${n}، أي شبكة ${n}×${n}، ويظهر خط قطري مائل نحو ${side}.` + note,
+      steps: [`احسب الـ Repeat: n = ${s.u} + ${s.d} = ${n}، فارسم إطار ${n}×${n}.`, `في اللحمة 1 ظلّل ${s.u} مربعات متتالية من العمود 1 واترك ${s.d} فارغة.`,
+        `في كل لحمة جديدة انقل نمط اللحمة السابقة عمود واحداً (Step = 1) نحو ${side}.`, `كرر حتى اللحمة ${n}؛ ستجد في كل صف وكل عمود ${s.u} مربعات مظللة.`, 'اضغط Auto-Repeat لتكرار الـ Repeat على الشبكة كلها وتحقق من استمرار الخط القطري.']
+    };
+  }
+  if (s.t === 'warprib') return {
+    name: `Warp Rib ${s.k}/${s.k} · ضلوع عرضية`, desc: `هو Plain Weave ممتد في اتجاه اللحمة: كل ${s.k} لحمات متجاورة تعمل كلحمة واحدة، فتظهر ضلوع عرضية (Transverse) على عرض القماش. الـ Repeat = 2×${2 * s.k}.` + note,
+    steps: ['ارسم أولاً Plain Weave 1/1 بحجم 2×2.', `كرر كل لحمة ${s.k} مرات متتالية (نفس الصف مكرر).`, `الـ Repeat الناتج: عرضه 2 سداة وارتفاعه 2×${s.k} = ${2 * s.k} لحمة.`, 'تأكد أن الصفوف المتجاورة داخل الضلع الواحد متطابقة تماماً.']
+  };
+  if (s.t === 'weftrib') return {
+    name: `Weft Rib ${s.k}/${s.k} · ضلوع طولية`, desc: `هو Plain Weave ممتد في اتجاه السدى: كل ${s.k} سداة متجاورة تعمل كسداة واحدة، فتظهر ضلوع طولية (Longitudinal). الـ Repeat = ${2 * s.k}×2.` + note,
+    steps: ['ارسم أولاً Plain Weave 1/1 بحجم 2×2.', `كرر كل سداة ${s.k} مرات متتالية (نفس العمود مكرر).`, `الـ Repeat الناتج: عرضه 2×${s.k} = ${2 * s.k} سداة وارتفاعه 2 لحمة.`, 'تأكد أن الأعمدة المتجاورة داخل الضلع الواحد متطابقة تماماً.']
+  };
+  return {
+    name: `Basket / Matt ${s.k}/${s.k} · السلة`, desc: `مجموعات من ${s.k} سداة تعمل معاً مع ${s.k} لحمة معاً، فيظهر شكل كتل مربعة. الـ Repeat = ${2 * s.k}×${2 * s.k}.` + note,
+    steps: ['ارسم Plain Weave 1/1 بحجم 2×2.', `كبّر كل مربع إلى كتلة ${s.k}×${s.k}.`, 'تبادل الكتل المظللة والفارغة على شكل رقعة شطرنج.']
+  };
+}
+
+function miniHTML(t) {
+  const h = t.length, w = t[0].length; let s = `<span class="mini" style="grid-template-columns:repeat(${w},13px)">`;
+  for (let r = h - 1; r >= 0; r--) for (let c = 0; c < w; c++) s += `<i class="${t[r][c] ? 'on' : ''}"></i>`;
+  return s + '</span>';
+}
+/* ---------- Board state ---------- */
+let gw = 12, gh = 12, rw = 4, rh = 4;
+let g = [];
+const cv = $('cv'), ctx = cv.getContext('2d');
+let cell = 30, padL = 30, padB = 26, padT = 8, padR = 8;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function newGrid(w, h) { return Array.from({ length: h }, () => new Array(w).fill(0)); }
+function resizeGrid(w, h) {
+  const n = newGrid(w, h);
+  for (let r = 0; r < Math.min(h, g.length); r++) for (let c = 0; c < Math.min(w, g[0].length); c++) n[r][c] = g[r][c];
+  g = n; gw = w; gh = h;
+}
+function fillFromSpec(sp) {
+  const m = gen(sp); rw = m.w; rh = m.h;
+  gw = clamp(Math.max(gw, rw, 4), 4, 24); gh = clamp(Math.max(gh, rh, 4), 4, 24);
+  g = newGrid(gw, gh);
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) g[r][c] = m.f(r, c);
+  syncInputs(); update();
+}
+function syncInputs() { $('gw').value = gw; $('gh').value = gh; $('rw').value = rw; $('rh').value = rh; }
+
+/* ---------- Drawing ---------- */
+function layout() {
+  const wrap = cv.parentElement, avail = Math.max(200, wrap.clientWidth - 2);
+  cell = clamp(Math.floor((avail - padL - padR) / gw), 13, 40);
+  cell = Math.min(cell, Math.floor(620 / gh) || 40);
+  cell = Math.max(cell, 13);
+  return { W: padL + gw * cell + padR, H: padT + gh * cell + padB };
+}
+function paint(c2, W, H, scale) {
+  const on = cssv('--cell-on'), off = cssv('--cell-off'), line = cssv('--grid-line'), rep = cssv('--repeat'), fg = cssv('--muted'), bg = cssv('--surface');
+  c2.setTransform(scale, 0, 0, scale, 0, 0);
+  c2.fillStyle = bg; c2.fillRect(0, 0, W, H);
+  c2.font = `${Math.max(9, Math.min(12, cell * 0.42))}px ${cssv('--mono')}`; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
+    const x = padL + c * cell, y = padT + (gh - 1 - r) * cell;
+    c2.fillStyle = g[r][c] ? on : off; c2.fillRect(x, y, cell, cell);
+    if (r < rh && c < rw) { c2.fillStyle = 'rgba(245,185,66,.09)'; c2.fillRect(x, y, cell, cell); }
+  }
+  c2.strokeStyle = line; c2.lineWidth = 1; c2.beginPath();
+  for (let c = 0; c <= gw; c++) { const x = padL + c * cell + .5; c2.moveTo(x, padT); c2.lineTo(x, padT + gh * cell); }
+  for (let r = 0; r <= gh; r++) { const y = padT + r * cell + .5; c2.moveTo(padL, y); c2.lineTo(padL + gw * cell, y); }
+  c2.stroke();
+  c2.fillStyle = fg;
+  for (let c = 0; c < gw; c++) c2.fillText(c + 1, padL + c * cell + cell / 2, padT + gh * cell + 13);
+  for (let r = 0; r < gh; r++) c2.fillText(r + 1, padL - 14, padT + (gh - 1 - r) * cell + cell / 2);
+  c2.strokeStyle = rep; c2.lineWidth = 2.5; c2.setLineDash([]);
+  c2.strokeRect(padL + 1, padT + (gh - rh) * cell + 1, rw * cell - 2, rh * cell - 2);
+  /* secondary repeat marks along the grid */
+  c2.lineWidth = 1; c2.setLineDash([4, 4]); c2.globalAlpha = .55; c2.beginPath();
+  for (let c = rw; c < gw; c += rw) { const x = padL + c * cell + .5; c2.moveTo(x, padT); c2.lineTo(x, padT + gh * cell); }
+  for (let r = rh; r < gh; r += rh) { const y = padT + (gh - r) * cell + .5; c2.moveTo(padL, y); c2.lineTo(padL + gw * cell, y); }
+  c2.stroke(); c2.setLineDash([]); c2.globalAlpha = 1;
+}
+let lastSize = '';
+function draw() {
+  const { W, H } = layout(), dpr = window.devicePixelRatio || 1, key = W + 'x' + H + 'x' + dpr;
+  if (key !== lastSize) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; lastSize = key; }
+  paint(ctx, W, H, dpr);
+}
+
+/* ---------- Inspector ---------- */
+function update() {
+  draw();
+  const s = stats(g, rw, rh);
+  $('sRep').textContent = `${rw} × ${rh}`;
+  $('sTot').textContent = s.tot; $('sOn').textContent = s.on; $('sOff').textContent = s.off;
+  $('sPct').textContent = s.pct.toFixed(1) + '%'; $('mPct').style.width = s.pct + '%';
+  $('sFlt').textContent = `${s.fw} / ${s.ff}`;
+  let same = true;
+  for (let r = 0; r < gh && same; r++) for (let c = 0; c < gw; c++) if (g[r][c] !== g[r % rh][c % rw]) { same = false; break; }
+  let gOn = 0; g.forEach(row => row.forEach(v => gOn += v));
+  $('sGrid').textContent = `الشبكة كاملة: ${gw}×${gh} = ${gw * gh} مربعاً، المظلل ${gOn}. ` + (same ? 'الشبكة كلها تكرار مطابق للـ Repeat.' : 'الشبكة لا تطابق تكرار الـ Repeat بعد؛ اضغط Auto-Repeat لتكرار ما داخل الإطار.');
+  const d = describe(classify(g, rw, rh), rw, rh);
+  $('dName').textContent = d.name; $('dDesc').textContent = d.desc;
+  $('dSteps').innerHTML = d.steps.map(x => `<li>${x}</li>`).join('');
+}
+
+/* ---------- Pointer painting (smooth: line between cells, one repaint per frame) ---------- */
+let painting = false, pv = 1, lp = null, raf = 0;
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); }
+function cellAt(e) {
+  const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * (cv.clientWidth / b.width) - padL, y = (e.clientY - b.top) * (cv.clientHeight / b.height) - padT;
+  const c = Math.floor(x / cell), rr = gh - 1 - Math.floor(y / cell);
+  return (c >= 0 && c < gw && rr >= 0 && rr < gh && x >= 0 && y >= 0) ? { r: rr, c } : null;
+}
+function lineFill(a, b) {
+  let r0 = a.r, c0 = a.c; const dr = Math.abs(b.r - r0), dc = Math.abs(b.c - c0), sr = r0 < b.r ? 1 : -1, sc = c0 < b.c ? 1 : -1; let err = dc - dr;
+  for (;;) { g[r0][c0] = pv; if (r0 === b.r && c0 === b.c) break; const e2 = 2 * err; if (e2 > -dr) { err -= dr; c0 += sc; } if (e2 < dc) { err += dc; r0 += sr; } }
+}
+cv.addEventListener('pointerdown', e => {
+  const p = cellAt(e); if (!p) return;
+  e.preventDefault(); painting = true; cv.setPointerCapture(e.pointerId);
+  pv = g[p.r][p.c] ? 0 : 1; g[p.r][p.c] = pv; lp = p; schedule();
+});
+cv.addEventListener('pointermove', e => {
+  if (!painting) return; const p = cellAt(e); if (!p || (lp && p.r === lp.r && p.c === lp.c)) return;
+  if (lp) lineFill(lp, p); else g[p.r][p.c] = pv; lp = p; schedule();
+});
+['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { painting = false; lp = null; schedule(); }));
+
+/* ---------- Controls ---------- */
+function readSizes() {
+  const nw = clamp(parseInt($('gw').value) || gw, 4, 24), nh = clamp(parseInt($('gh').value) || gh, 4, 24);
+  rw = clamp(parseInt($('rw').value) || rw, 2, nw); rh = clamp(parseInt($('rh').value) || rh, 2, nh);
+  resizeGrid(nw, nh); syncInputs(); update();
+}
+['gw', 'gh', 'rw', 'rh'].forEach(id => $(id).addEventListener('change', readSizes));
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const i = $(b.dataset.d); i.value = clamp((parseInt(i.value) || 0) + (+b.dataset.s), 4, 24); readSizes(); });
+[4, 6, 8, 12, 16, 24].forEach(n => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn chip'; b.textContent = `${n}×${n}`;
+  b.onclick = () => { rw = Math.min(rw, n); rh = Math.min(rh, n); resizeGrid(n, n); syncInputs(); update(); }; $('gridChips').appendChild(b);
+});
+[2, 3, 4, 6, 8].forEach(n => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn chip'; b.textContent = `${n}×${n}`;
+  b.onclick = () => { if (n > gw || n > gh) resizeGrid(Math.max(gw, n, 4), Math.max(gh, n, 4)); rw = n; rh = n; syncInputs(); update(); }; $('repChips').appendChild(b);
+});
+$('bAuto').onclick = () => { for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) g[r][c] = g[r % rh][c % rw]; update(); };
+$('bInvert').onclick = () => { g = g.map(row => row.map(v => 1 - v)); update(); };
+$('bClear').onclick = () => { g = newGrid(gw, gh); update(); };
+$('bReset').onclick = () => { gw = 12; gh = 12; rw = 4; rh = 4; g = newGrid(12, 12); syncInputs(); update(); };
+$('bPng').onclick = () => {
+  const { W, H } = layout(), sc = 2, c = document.createElement('canvas'); c.width = W * sc; c.height = H * sc;
+  paint(c.getContext('2d'), W, H, sc);
+  $('pngImg').src = c.toDataURL('image/png'); $('modal').hidden = false;
+};
+$('mClose').onclick = () => { $('modal').hidden = true; };
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').hidden = true; });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 80); });
+
+/* ---------- Generator tab ---------- */
+const TPL = [
+  { n: 'Plain 1/1', s: 'السادة · 2×2', sp: { t: 'plain' } },
+  { n: 'Twill 2/1 ↗', s: 'يمين Z · 3×3', sp: { t: 'twill', u: 2, d: 1, s: 1, dir: 'R' } },
+  { n: 'Twill 2/1 ↖', s: 'يسار S · 3×3', sp: { t: 'twill', u: 2, d: 1, s: 1, dir: 'L' } },
+  { n: 'Twill 2/2 ↗', s: 'يمين · 4×4', sp: { t: 'twill', u: 2, d: 2, s: 1, dir: 'R' } },
+  { n: 'Twill 3/1 ↗', s: 'يمين · 4×4', sp: { t: 'twill', u: 3, d: 1, s: 1, dir: 'R' } },
+  { n: 'Warp Rib 2/2', s: 'ضلوع عرضية · 2×4', sp: { t: 'warprib', k: 2 } },
+  { n: 'Weft Rib 2/2', s: 'ضلوع طولية · 4×2', sp: { t: 'weftrib', k: 2 } },
+  { n: 'Basket 2/2', s: 'السلة · 4×4', sp: { t: 'basket', k: 2 } }
+];
+TPL.forEach(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+  b.innerHTML = `<span class="ltr">${t.n}</span><small>${t.s}</small>`; b.onclick = () => fillFromSpec(t.sp); $('tplBtns').appendChild(b);
+});
+function gType() { const t = $('gType').value; $('gTwill').hidden = t !== 'twill'; $('gRib').hidden = !['warprib', 'weftrib', 'basket'].includes(t); }
+$('gType').onchange = gType; gType();
+$('bGen').onclick = () => {
+  const t = $('gType').value, n = (id, a, b) => clamp(parseInt($(id).value) || a, a, b);
+  let sp;
+  if (t === 'twill') sp = { t, u: n('gU', 1, 8), d: n('gD', 1, 8), s: n('gS', 1, 5), dir: $('gDir').value };
+  else if (t === 'plain') sp = { t };
+  else sp = { t, k: n('gK', 1, 6) };
+  fillFromSpec(sp);
+};
+
+/* ---------- Tabs ---------- */
+function showTab(id) {
+  ['gen', 'prob', 'quiz'].forEach(k => { $('t-' + k).setAttribute('aria-selected', k === id); $('p-' + k).hidden = k !== id; });
+}
+['gen', 'prob', 'quiz'].forEach(k => $('t-' + k).onclick = () => showTab(k));
+function toBoard() { $('cv').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+/* ---------- Solved problems ---------- */
+const PROBS = [
+  { c: 'repeat', t: 'Repeat · Plain', q: 'ما حجم الـ Repeat لتركيب Plain Weave 1/1؟ وكم مربعاً مظللاً فيه ونسبة السدى الظاهر؟', sp: { t: 'plain' },
+    steps: ['السادة أصغر تركيب: سداتان ولحمتان فقط.', 'الـ Repeat = 2 × 2 = 4 مربعات.', 'كل سداة تعلو لحمة وتغوص تحت الأخرى، فالمظلل = 2.', 'نسبة السدى الظاهر = 2 ÷ 4 = 50%.'], ans: 'Repeat = 2×2، المظلل 2 من 4، النسبة 50%.' },
+  { c: 'repeat', t: 'Repeat · Twill 3/2', q: 'لتركيب Twill 3/2 بميل يمين وإزاحة Step = 1: احسب الـ Repeat وعدد المربعات المظللة ونسبة السدى الظاهر.', sp: { t: 'twill', u: 3, d: 2, s: 1, dir: 'R' },
+    steps: ['n = 3 + 2 = 5، فالـ Repeat = 5 × 5 = 25 مربعاً.', 'كل لحمة فيها 3 مربعات مظللة، وعدد اللحمات 5.', 'المظلل = 3 × 5 = 15، والفارغ = 10.', 'النسبة = 15 ÷ 25 = 60%.'], ans: 'Repeat = 5×5، المظلل 15، الفارغ 10، النسبة 60%.' },
+  { c: 'twill', t: 'Twill 2/1 يمين', q: 'ارسم Twill 2/1 بميل لليمين (Z) واذكر الـ Repeat والنسبة.', sp: { t: 'twill', u: 2, d: 1, s: 1, dir: 'R' },
+    steps: ['n = 2 + 1 = 3، إطار 3×3.', 'اللحمة 1: ظلّل العمودين 1 و2 واترك 3.', 'اللحمة 2: انقل النمط عموداً لليمين فيصبح المظلل 2 و3.', 'اللحمة 3: انقل مرة أخرى فيصبح المظلل 3 و1.', 'المظلل = 6 من 9 = 66.7%؛ الوجه غالباً سدى (Warp Face Twill).'], ans: 'Repeat 3×3، المظلل 6، النسبة 66.7%.' },
+  { c: 'twill', t: 'Twill 3/1 يسار', q: 'ارسم Twill 3/1 بميل لليسار (S) مع Step = 1، واحسب عدد المربعات المظللة.', sp: { t: 'twill', u: 3, d: 1, s: 1, dir: 'L' },
+    steps: ['n = 3 + 1 = 4، إطار 4×4.', 'اللحمة 1: ظلّل الأعمدة 1 و2 و3 واترك 4.', 'في كل لحمة جديدة انقل النمط عموداً لليسار.', 'المظلل = 3 × 4 = 12 من 16 = 75%.'], ans: 'Repeat 4×4، المظلل 12، النسبة 75%.' },
+  { c: 'twill', t: 'Twill 1/3 يمين', q: 'ما الفرق عن Twill 3/1؟ ارسم Twill 1/3 بميل لليمين واحسب النسبة.', sp: { t: 'twill', u: 1, d: 3, s: 1, dir: 'R' },
+    steps: ['n = 1 + 3 = 4، إطار 4×4.', 'في كل لحمة مربع واحد مظلل فقط، ينتقل عموداً لليمين مع كل لحمة.', 'المظلل = 4 من 16 = 25%.', 'السدى هنا يغوص أكثر مما يعلو، فالوجه لحمة (Weft Face Twill).'], ans: 'Repeat 4×4، المظلل 4، النسبة 25%.' },
+  { c: 'twill', t: 'Twill 2/2 بإزاحة 2', q: 'ماذا يحدث لو غيّرنا Step إلى 2 في تركيب Twill 2/2؟', sp: { t: 'twill', u: 2, d: 2, s: 2, dir: 'R' },
+    steps: ['الإزاحة 2 تساوي نصف الـ Repeat (4÷2).', 'اللحمة 1: المظلل 1 و2، واللحمة 2: المظلل 3 و4، ثم يتكرر النمط.', 'لا ينتج خط قطري، فالصفوف تتبادل فقط.', 'يظهر أن التركيب Weft Rib 2/2 بضلوع طولية، وهذا يوضح أن Step يجب أن يكون أولياً مع n كي يتكوّن الميل.'], ans: 'لا يتكوّن Twill، بل Weft Rib 2/2.' },
+  { c: 'rib', t: 'Warp Rib 2/2', q: 'ارسم Warp Rib 2/2 واذكر الـ Repeat واتجاه الضلوع.', sp: { t: 'warprib', k: 2 },
+    steps: ['ابدأ من Plain 1/1 (سداتان).', 'كرر كل لحمة مرتين (k = 2).', 'عدد اللحمات = 2 × 2 = 4، فالـ Repeat = 2 × 4.', 'المظلل = 4 من 8 = 50%، والضلوع عرضية (Transverse).'], ans: 'Repeat 2×4، المظلل 4، الضلوع عرضية.' },
+  { c: 'rib', t: 'Weft Rib 3/3', q: 'ارسم Weft Rib 3/3 واحسب الـ Repeat وعدد المربعات المظللة.', sp: { t: 'weftrib', k: 3 },
+    steps: ['ابدأ من Plain 1/1 (لحمتان).', 'كرر كل سداة 3 مرات (k = 3).', 'عدد السدى = 2 × 3 = 6، فالـ Repeat = 6 × 2 = 12 مربعاً.', 'المظلل = 3 في كل لحمة × 2 = 6 (50%)، والضلوع طولية (Longitudinal).'], ans: 'Repeat 6×2، المظلل 6، الضلوع طولية.' }
+];
+const FILT = [['all', 'الكل'], ['repeat', 'Repeat'], ['twill', 'Twill'], ['rib', 'Rib']];
+let pf = 'all';
+function renderProbs() {
+  $('probFilter').innerHTML = FILT.map(([k, n]) => `<button type="button" class="btn chip ${k === pf ? 'on' : ''}" data-f="${k}">${n}</button>`).join('');
+  $('probFilter').querySelectorAll('button').forEach(b => b.onclick = () => { pf = b.dataset.f; renderProbs(); });
+  $('probList').innerHTML = '';
+  PROBS.forEach((p, i) => {
+    if (pf !== 'all' && p.c !== pf) return;
+    const d = document.createElement('div'); d.className = 'prob';
+    d.innerHTML = `<span class="tag">PROBLEM ${i + 1} · ${p.t}</span><p>${p.q}</p>
+      <div class="row"><button type="button" class="btn" data-a="sol">إظهار / إخفاء الحل</button><button type="button" class="btn primary" data-a="load">عرض على البورد</button></div>
+      <div class="sol" hidden><ol class="steps">${p.steps.map(s => `<li>${s}</li>`).join('')}</ol><p class="ans" style="margin-top:8px">الناتج: ${p.ans}</p>${miniHTML(tileOf(p.sp).t)}</div>`;
+    d.querySelector('[data-a=sol]').onclick = () => { const s = d.querySelector('.sol'); s.hidden = !s.hidden; };
+    d.querySelector('[data-a=load]').onclick = () => { fillFromSpec(p.sp); toBoard(); };
+    $('probList').appendChild(d);
+  });
+}
+
+/* ---------- Quiz ---------- */
+const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const MCQ = [
+  { q: 'ما أصغر Repeat بين التراكيب الأساسية؟', o: ['Plain Weave: 2×2', 'Twill 2/1: 3×3', 'Warp Rib 2/2: 2×4', 'Basket 2/2: 4×4'], a: 0, e: 'السادة تحتاج سداتين ولحمتين فقط، فالـ Repeat = 2×2.' },
+  { q: 'تظهر الضلوع عرضية (Transverse) على عرض القماش في:', o: ['Warp Rib', 'Weft Rib', 'Plain Weave', 'Twill 3/1'], a: 0, e: 'Warp Rib يتكوّن بتكرار اللحمة (ممتد في اتجاه اللحمة) فتظهر الضلوع عرضية.' },
+  { q: 'تظهر الضلوع طولية (Longitudinal) في:', o: ['Weft Rib', 'Warp Rib', 'Plain Weave', 'Twill 2/2'], a: 0, e: 'Weft Rib يتكوّن بتكرار السداة فتجري الضلوع بطول القماش.' },
+  { q: 'التويل الذي يميل خطه القطري لليمين يُسمّى:', o: ['Z Twill', 'S Twill', 'Plain Twill', 'Zigzag'], a: 0, e: 'الميل لليمين يُرمز له Z، والميل لليسار يُرمز له S.' },
+  { q: 'يعني الرمز Twill 3/1 أن السداة:', o: ['تعلو 3 لحمات وتغوص تحت لحمة واحدة', 'تعلو لحمة واحدة وتغوص تحت 3', 'تعلو 3 وتغوص 3', 'تعلو 4 لحمات'], a: 0, e: 'الرقم العلوي للسدى فوق اللحمات (Warp Up) والسفلي للسدى تحت اللحمات.' },
+  { q: 'أي التراكيب نسبة السدى الظاهر فيه 50% دائماً؟', o: ['Plain Weave 1/1', 'Twill 3/1', 'Twill 1/3', 'Twill 4/1'], a: 0, e: 'في السادة يظهر نصف المربعات مظللاً، أما Twill 3/1 فنسبته 75% وTwill 1/3 نسبته 25%.' },
+  { q: 'ماذا يعني المربع المظلل في الورق النقطي؟', o: ['السدى فوق اللحمة (Warp Up)', 'اللحمة فوق السدى (Weft Up)', 'خيط مقطوع', 'حدود الـ Repeat'], a: 0, e: 'المظلل = Warp Up، والفارغ = Weft Up.' },
+  { q: 'ما أقل Repeat ممكن لتركيب Twill؟', o: ['3×3', '2×2', '2×3', '4×4'], a: 0, e: 'أقل Twill هو 2/1 (أو 1/2) ومجموعه 3، فالـ Repeat = 3×3.' },
+  { q: 'في Warp Rib يتكرر في الرسم:', o: ['الصف (اللحمة) أكثر من مرة', 'العمود (السداة) أكثر من مرة', 'المربع القطري', 'لا شيء يتكرر'], a: 0, e: 'Warp Rib: كل لحمة تُكرَّر k مرات فتتكوّن ضلوع عرضية.' },
+  { q: 'في Weft Rib يتكرر في الرسم:', o: ['العمود (السداة) أكثر من مرة', 'الصف (اللحمة) أكثر من مرة', 'القطر فقط', 'الإطار كله'], a: 0, e: 'Weft Rib: كل سداة تُكرَّر k مرات فتتكوّن ضلوع طولية.' },
+  { q: 'Twill 1/3 مقارنة بـ Twill 3/1:', o: ['نسبة سدى أقل (25% مقابل 75%)', 'نسبة سدى أكبر', 'نفس النسبة', 'Repeat أكبر'], a: 0, e: 'Twill 1/3 فيه مربع مظلل واحد من كل 4، أما 3/1 ففيه 3 من كل 4.' },
+  { q: 'ما معنى Step = 1 في التويل؟', o: ['ينتقل النمط عموداً واحداً في كل لحمة', 'ينتقل صفاً واحداً في كل سداة', 'يتكرر الـ Repeat مرة', 'يتضاعف عدد السدى'], a: 0, e: 'الإزاحة (Step) هي عدد الأعمدة التي ينتقلها النمط من لحمة إلى التي تليها.' }
+];
+function mkMcq(m) {
+  m = m || pick(MCQ);
+  const idx = shuffle([0, 1, 2, 3]), correctText = m.o[m.a];
+  const opts = idx.map(i => m.o[i]);
+  return { k: 'mcq', text: m.q, opts, ans: opts.indexOf(correctText), exp: m.e, ansText: correctText };
+}
+function mkNum() {
+  const v = rnd(5);
+  if (v === 0 || v === 1 || v === 2) {
+    const n = 3 + rnd(4), u = 1 + rnd(n - 1), d = n - u;
+    if (v === 0) return { k: 'num', text: `ما حجم الـ Repeat (عدد السدى في الصف الواحد) لتركيب Twill ${u}/${d}؟`, ans: n, unit: 'سداة', exp: `n = ${u} + ${d} = ${n}، فالـ Repeat = ${n}×${n}.`, ansText: String(n) };
+    if (v === 1) return { k: 'num', text: `كم مربعاً مظللاً في Repeat واحد لتركيب Twill ${u}/${d}؟`, ans: n * u, unit: 'مربع', exp: `n = ${n}، في كل لحمة ${u} مظللة، والـ Repeat فيه ${n} لحمات: ${u} × ${n} = ${n * u}.`, ansText: String(n * u) };
+    const p = Math.round(u / n * 1000) / 10;
+    return { k: 'num', text: `ما نسبة السدى الظاهر (%) لتركيب Twill ${u}/${d}؟ (قرّب لأقرب 0.1)`, ans: p, tol: 0.15, unit: '%', exp: `نسبة السدى = المظلل ÷ الكلي = ${n * u} ÷ ${n * n} = ${p}%.`, ansText: p + '%' };
+  }
+  const k = 2 + rnd(3);
+  if (v === 3) return { k: 'num', text: `كم لحمة في Repeat واحد لتركيب Warp Rib ${k}/${k}؟`, ans: 2 * k, unit: 'لحمة', exp: `Warp Rib يتكرر فيه كل صف ${k} مرات على Plain ذي لحمتين: 2 × ${k} = ${2 * k} لحمة (والـ Repeat 2×${2 * k}).`, ansText: String(2 * k) };
+  return { k: 'num', text: `كم سداة في Repeat واحد لتركيب Weft Rib ${k}/${k}؟`, ans: 2 * k, unit: 'سداة', exp: `Weft Rib يتكرر فيه كل عمود ${k} مرات على Plain ذي سداتين: 2 × ${k} = ${2 * k} سداة (والـ Repeat ${2 * k}×2).`, ansText: String(2 * k) };
+}
+function drawPool() {
+  const a = [{ t: 'plain' }];
+  for (let n = 3; n <= 5; n++) for (let u = 1; u < n; u++) for (const dir of ['R', 'L']) a.push({ t: 'twill', u, d: n - u, s: 1, dir });
+  [2, 3].forEach(k => { a.push({ t: 'warprib', k }); a.push({ t: 'weftrib', k }); a.push({ t: 'basket', k }); });
+  a.push({ t: 'twill', u: 2, d: 3, s: 2, dir: 'R' }, { t: 'twill', u: 1, d: 4, s: 2, dir: 'L' });
+  return a;
+}
+function mkDraw(sp) {
+  const tl = tileOf(sp), dirAr = sp.dir === 'R' ? 'يمين (Z)' : 'يسار (S)', side = sp.dir === 'R' ? 'لليمين' : 'لليسار';
+  const label = {
+    plain: 'Plain Weave 1/1',
+    twill: `Twill ${sp.u}/${sp.d} بميل ${dirAr}${sp.s > 1 ? ' وإزاحة Step = ' + sp.s : ''}`,
+    warprib: `Warp Rib ${sp.k}/${sp.k} (ضلوع عرضية)`,
+    weftrib: `Weft Rib ${sp.k}/${sp.k} (ضلوع طولية)`,
+    basket: `Basket / Matt ${sp.k}/${sp.k}`
+  }[sp.t];
+  const exp = {
+    plain: 'ظلّل المربعات بالتبادل (رقعة شطرنج) داخل إطار 2×2.',
+    twill: `اجعل الصف الأول ${sp.u} مظللة ثم ${sp.d} فارغة، وانقل النمط ${sp.s > 1 ? sp.s + ' أعمدة' : 'عموداً'} ${side} في كل صف.`,
+    warprib: `ارسم Plain 1/1 وكرر كل صف ${sp.k} مرات (إطار 2×${2 * sp.k}).`,
+    weftrib: `ارسم Plain 1/1 وكرر كل عمود ${sp.k} مرات (إطار ${2 * sp.k}×2).`,
+    basket: `كبّر كل مربع من Plain 1/1 إلى كتلة ${sp.k}×${sp.k} وبدّل الكتل المظللة والفارغة (إطار ${2 * sp.k}×${2 * sp.k}).`
+  }[sp.t];
+  return { k: 'draw', text: `ارسم داخل إطار الـ Repeat (${tl.w}×${tl.h}): ${label}`, sp, tile: tl, exp, ansText: 'انظر الرسم الصحيح' };
+}
+let QZ = null, QI = 0;
+let QMODE = 'all';
+function newQuiz(mode) {
+  QMODE = mode === 'draw' ? 'draw' : 'all';
+  const draws = shuffle(drawPool());
+  if (QMODE === 'draw') QZ = draws.slice(0, 12).map(mkDraw);
+  else QZ = shuffle([...shuffle(MCQ).slice(0, 4).map(mkMcq), mkNum(), mkNum(), mkNum(), ...draws.slice(0, 8).map(mkDraw)]);
+  QZ = QZ.map(q => ({ ...q, done: false, ok: null, user: null })); QI = 0; renderQuiz();
+}
+function sameQuiz() { QZ.forEach(q => { q.done = false; q.ok = null; q.user = null; }); QI = 0; renderQuiz(); }
+const norm = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫،,]/g, '.').replace(/[%\s]/g, '');
+function drawMismatch(tile) {
+  let best = 1e9, exact = false;
+  for (let dr = 0; dr < tile.h; dr++) for (let dc = 0; dc < tile.w; dc++) {
+    let bad = 0;
+    for (let r = 0; r < tile.h; r++) for (let c = 0; c < tile.w; c++) if (g[r][c] !== tile.t[(r + dr) % tile.h][(c + dc) % tile.w]) bad++;
+    if (bad < best) best = bad; if (bad === 0 && dr === 0 && dc === 0) exact = true;
+  }
+  return { bad: best, exact };
+}
+function prepDraw(q) {
+  gw = Math.max(4, q.tile.w); gh = Math.max(4, q.tile.h); rw = q.tile.w; rh = q.tile.h; g = newGrid(gw, gh); syncInputs(); update();
+  $('quizBanner').hidden = false; $('quizBanner').textContent = 'سؤال رسم: ' + q.text + '. اضبط الرسم ثم اضغط «تحقق من الإجابة» في تبويب الاختبار.';
+}
+function renderQuiz() {
+  const B = $('quizBody');
+  if (!QZ) {
+    $('quizBanner').hidden = true;
+    B.innerHTML = `<div class="panel"><h3>وضع الاختبار · Quiz Mode</h3><p>اختر نوع الاختبار. تظهر نتيجة كل سؤال فوراً مع شرح الحل، وأسئلة الرسم تُجاب مباشرة على البورد.</p><button type="button" class="btn primary" id="qStart">اختبار شامل (15 سؤالاً: 8 رسم + حساب + اختيار)</button><button type="button" class="btn" id="qStartD">تدريب رسم فقط (12 رسماً)</button></div>`;
+    $('qStart').onclick = () => newQuiz('all'); $('qStartD').onclick = () => newQuiz('draw'); return;
+  }
+  if (QI >= QZ.length) return renderSummary();
+  const q = QZ[QI]; let h = `<div class="panel"><div class="qhead"><span>السؤال ${QI + 1} / ${QZ.length}</span><span>${q.k === 'mcq' ? 'اختيار من متعدد' : q.k === 'num' ? 'حساب' : 'رسم على البورد'}</span></div><p class="qtext">${q.text}</p>`;
+  if (q.k === 'mcq') q.opts.forEach((o, i) => { const cl = q.done ? (i === q.ans ? 'right' : i === q.user ? 'wrong' : '') : (i === q.user ? 'sel' : ''); h += `<button type="button" class="opt ${cl}" data-i="${i}" ${q.done ? 'disabled' : ''}>${o}</button>`; });
+  if (q.k === 'num') h += `<label class="f" for="qNum"><span>إجابتك (${q.unit})</span><input type="text" inputmode="decimal" id="qNum" value="${q.user ?? ''}" ${q.done ? 'disabled' : ''} dir="ltr"></label>`;
+  if (q.k === 'draw') h += `<p class="hint">الرسم يُحتسب داخل إطار الـ Repeat الأصفر (${q.tile.w}×${q.tile.h}) أسفل يسار الشبكة. تقبل الإجابة أي نقطة بداية صحيحة للنمط.</p>`;
+  if (q.done) h += fbHTML(q);
+  else h += `<button type="button" class="btn primary" id="qCheck">تحقق من الإجابة · Check Answer</button>`;
+  h += `<div class="row"><button type="button" class="btn" id="qPrev" ${QI === 0 ? 'disabled' : ''}>السابق</button><button type="button" class="btn" id="qNext">${QI === QZ.length - 1 ? 'إنهاء الاختبار' : 'التالي'}</button></div></div>`;
+  B.innerHTML = h;
+  if (q.k === 'draw' && !q.done) prepDraw(q); else if (q.k !== 'draw') $('quizBanner').hidden = true;
+  B.querySelectorAll('.opt').forEach(b => b.onclick = () => { q.user = +b.dataset.i; renderQuiz(); });
+  if ($('qCheck')) $('qCheck').onclick = () => checkQ(q);
+  if ($('qNum')) $('qNum').oninput = e => { q.user = e.target.value; };
+  if ($('qShow')) $('qShow').onclick = () => { fillFromSpec(q.sp); toBoard(); };
+  $('qPrev').onclick = () => { QI--; renderQuiz(); }; $('qNext').onclick = () => { QI++; renderQuiz(); };
+}
+function fbHTML(q) {
+  let h = `<div class="fb ${q.ok ? 'ok' : 'bad'}"><strong>${q.ok ? '✓ إجابة صحيحة' : '✗ إجابة غير صحيحة'}</strong>`;
+  if (q.note) h += `<p>${q.note}</p>`;
+  if (!q.ok && q.k !== 'draw') h += `<p>الإجابة الصحيحة: <b>${q.ansText}</b></p>`;
+  h += `<p>${q.exp}</p>`;
+  if (q.k === 'draw') h += `<p>الرسم الصحيح:</p>${miniHTML(q.tile.t)}<div class="row sp"><button type="button" class="btn" id="qShow">عرض الحل على البورد</button></div>`;
+  return h + '</div>';
+}
+function checkQ(q) {
+  if (q.k === 'mcq') { if (q.user === null) return; q.ok = q.user === q.ans; }
+  else if (q.k === 'num') { const v = parseFloat(norm(q.user ?? '')); if (isNaN(v)) { q.note = 'اكتب رقماً أولاً.'; return renderQuiz(); } q.ok = Math.abs(v - q.ans) <= (q.tol || 0.001); }
+  else { const r = drawMismatch(q.tile); q.ok = r.bad === 0; q.note = q.ok ? (r.exact ? '' : 'رسمك صحيح بنقطة بداية مختلفة للنمط.') : `عدد المربعات المختلفة عن أقرب نمط صحيح: ${r.bad}.`; q.user = 'draw'; }
+  q.done = true; renderQuiz();
+}
+function renderSummary() {
+  $('quizBanner').hidden = true;
+  const ok = QZ.filter(q => q.ok).length, n = QZ.length, pc = Math.round(ok / n * 100);
+  const msg = pc >= 90 ? 'ممتاز' : pc >= 70 ? 'جيد جداً' : pc >= 50 ? 'جيد، راجع الأخطاء' : 'تحتاج مراجعة، جرّب تبويب المسائل المحلولة';
+  let h = `<div class="panel"><h3>نتيجة الاختبار</h3><div class="score" dir="ltr">${ok} / ${n}</div><p>${pc}% · ${msg}</p><div class="rev">`;
+  QZ.forEach((q, i) => {
+    h += `<div class="it ${q.ok ? 'ok' : 'bad'}"><b>${q.ok ? '✓' : '✗'} سؤال ${i + 1}${q.done ? '' : ' (لم تتم الإجابة)'}</b><p>${q.text}</p>`;
+    if (!q.ok) { h += q.k === 'draw' ? `<p>الرسم الصحيح:</p>${miniHTML(q.tile.t)}` : `<p>الإجابة الصحيحة: <b>${q.ansText}</b></p>`; h += `<p>${q.exp}</p>`; }
+    h += '</div>';
+  });
+  h += `</div><div class="row"><button type="button" class="btn primary" id="qRe">إعادة الاختبار</button><button type="button" class="btn" id="qNew">أسئلة جديدة</button></div></div>`;
+  $('quizBody').innerHTML = h; $('qRe').onclick = sameQuiz; $('qNew').onclick = () => newQuiz(QMODE);
+}
+
+/* ---------- Init ---------- */
+g = newGrid(gw, gh);
+renderProbs(); renderQuiz();
+fillFromSpec({ t: 'twill', u: 2, d: 1, s: 1, dir: 'R' });
+rw = 3; rh = 3; syncInputs(); update();
+
+</script>
+</body>
+</html>
